@@ -8,6 +8,7 @@ import { renderNote } from './views/noteEdit.js';
 import { renderNotes } from './views/notes.js';
 import { renderQuiz } from './views/quiz.js';
 import { renderReview } from './views/review.js';
+import { renderSpell } from './views/spell.js';
 import { renderStats } from './views/stats.js';
 
 let root = null;
@@ -74,6 +75,7 @@ async function buildView(hash) {
   }
   if (segments[0] === 'review') return renderReview();
   if (segments[0] === 'quiz') return renderQuiz();
+  if (segments[0] === 'spell') return renderSpell();
   if (segments[0] === 'stats') return renderStats();
 
   throw new Error('这个页面不存在，可能是链接写错了。');

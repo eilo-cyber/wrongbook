@@ -2405,8 +2405,8 @@
 }
 
 .flashcard-actions {
-  display: grid;
-  grid-template-columns: 1fr 1.35fr 1fr;
+  display: flex;
+  flex-direction: column;
   gap: 8px;
   margin-top: 12px;
 }
@@ -3054,4 +3054,320 @@
 .quiz-reveal-btn {
   justify-content: center;
   width: 100%;
+}
+/* =========================================================
+   第五批：备份提醒 / 拼写练习 / 四档复习 / 抽题筛选 / 打卡热力图
+   ========================================================= */
+
+/* 首页：拼写练习入口（复用「随机抽题」横幅结构，换成英语配色） */
+.spell-banner .review-banner-icon {
+  background: var(--english-soft);
+  color: var(--english);
+}
+
+/* 首页：数据备份提醒 */
+.backup-banner {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  margin: 4px 0 10px;
+}
+
+.backup-banner-main {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 14px;
+  border: 1px solid var(--warn);
+  border-radius: 16px;
+  background: var(--warn-soft);
+  color: var(--text);
+  text-align: left;
+}
+
+.backup-banner-main:active {
+  transform: scale(.985);
+}
+
+.backup-banner-main .review-banner-icon {
+  background: rgba(179, 119, 31, .16);
+  color: var(--warn);
+}
+
+.backup-banner-main .review-banner-copy span {
+  color: var(--text-2);
+  opacity: 1;
+}
+
+.backup-banner-main > .icon:last-child {
+  flex: none;
+  color: var(--muted);
+}
+
+.backup-banner-later {
+  flex: none;
+  min-width: 54px;
+  padding: 0 14px;
+  border: 1px solid var(--warn);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--warn);
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.backup-banner-later:active {
+  transform: scale(.96);
+}
+
+/* 详情页：标题 + 发音按钮 */
+.detail-title-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.detail-title-row .detail-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.detail-speak {
+  flex: none;
+  margin-top: 2px;
+  color: var(--english);
+  background: var(--english-soft);
+}
+
+/* 复习页：显示答案全宽 + 四档评分 */
+.flashcard-actions .rate-btn.reveal {
+  width: 100%;
+  min-height: 46px;
+  font-size: 14.5px;
+}
+
+.rate-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.rate-btn.hard {
+  color: var(--warn);
+  background: var(--warn-soft);
+}
+
+.rate-btn.easy {
+  color: #fff;
+  background: var(--easy);
+  box-shadow: 0 6px 16px rgba(43, 127, 142, .26);
+}
+
+:root[data-theme="dark"] .rate-btn.easy {
+  color: #06222a;
+  box-shadow: none;
+}
+
+/* 复习分批：每 20 张的休息页 */
+.batch-rest {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  text-align: center;
+}
+
+.batch-rest h2 {
+  font-size: 20px;
+  font-weight: 750;
+}
+
+.batch-rest-sub {
+  margin-bottom: 6px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.batch-rest-sub strong {
+  color: var(--text);
+}
+
+/* 随机抽题：科目筛选 */
+.quiz-filter-bar {
+  padding: 0 18px;
+}
+
+.quiz-filter-bar .segmented {
+  margin-top: 0;
+}
+
+.quiz-hint {
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+/* 拼写练习 */
+.spell-body {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100dvh - var(--nav-height) - var(--safe-bottom));
+  padding: 6px 18px calc(var(--nav-height) + var(--safe-bottom) + 20px);
+}
+
+.spell-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px 18px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.spell-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.spell-speak {
+  color: var(--english);
+  background: var(--english-soft);
+}
+
+.spell-meaning {
+  font-size: 20px;
+  font-weight: 720;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.spell-hint {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.spell-input {
+  width: 100%;
+  min-height: 54px;
+  padding: 12px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 13px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 18px;
+}
+
+.spell-input:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.spell-input:disabled {
+  color: var(--text-2);
+  background: var(--surface-2);
+}
+
+.spell-feedback {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.spell-feedback .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.spell-feedback.is-correct {
+  color: var(--success);
+  background: var(--success-soft);
+}
+
+.spell-feedback.is-wrong {
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.spell-answer {
+  width: 100%;
+  color: var(--text-2);
+  font-weight: 500;
+}
+
+.spell-example {
+  color: var(--text-2);
+  font-size: 13.5px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.spell-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.spell-actions .btn {
+  flex: 1;
+}
+
+/* 统计页：打卡热力图 */
+.heatmap {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(7, 12px);
+  grid-template-columns: repeat(15, 12px);
+  gap: 5px;
+  margin: 4px 0 2px;
+}
+
+.hm-cell {
+  display: block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: var(--hm0);
+}
+
+.hm-future {
+  background: transparent;
+}
+
+.hm-l0 { background: var(--hm0); }
+.hm-l1 { background: var(--hm1); }
+.hm-l2 { background: var(--hm2); }
+.hm-l3 { background: var(--hm3); }
+.hm-l4 { background: var(--hm4); }
+
+.hm-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.hm-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.hm-legend .hm-cell {
+  width: 10px;
+  height: 10px;
 }

@@ -1,6 +1,8 @@
 import { getImages, getItem } from '../db.js';
 import { icon } from '../icons.js';
+import { renderMath } from '../markdown.js';
 import { removeItem } from '../store.js';
+import { firstWord, speak } from '../tts.js';
 import {
   getSubjectLabel,
   getType,
@@ -15,7 +17,7 @@ import {
   showToast,
 } from '../ui.js';
 
-function fieldSectionHTML(field, item) {
+function fieldSectionHTML(field, item, useMath = false) {
   const value = item[field.key];
 
   if (field.type === 'images') return '';
@@ -33,10 +35,11 @@ function fieldSectionHTML(field, item) {
   }
 
   const text = String(value ?? '').trim();
+  // 高数文本字段允许 $...$ 公式：先转义 HTML，再交给 KaTeX auto-render 处理公式。
   return `
     <section class="detail-section">
       <h2>${escapeHtml(field.label)}</h2>
-      <div class="detail-card${text ? '' : ' empty-value'}">${text ? escapeHtml(text) : '未填写'}</div>
+      <div class="detail-card${text ? '' : ' empty-value'}${useMath ? ' pre-wrap' : ''}"${useMath ? ' data-math' : ''}>${text ? escapeHtml(text) : '未填写'}</div>
     </section>
   `;
 }
@@ -56,6 +59,13 @@ export async function renderDetail({ itemId } = {}) {
   const imageUrls = imageRecords.map((record) => URL.createObjectURL(record.blob));
   const imageIds = imageRecords.map((record) => record.id);
   const title = String(item[type.titleKey] ?? '').trim() || '未填写内容';
+  const useMath = item.subject === 'math';
+  const speakText = item.type === 'english_word'
+    ? firstWord(item.word)
+    : item.type === 'english_sentence'
+      ? String(item.sentence ?? '').trim()
+      : '';
+  const canSpeak = Boolean(speakText);
   const titleClass = item.type === 'english_word'
     ? ' is-word'
     : item.type === 'english_sentence'
@@ -79,11 +89,14 @@ export async function renderDetail({ itemId } = {}) {
         <span class="detail-date">更新于 ${escapeHtml(formatFullDate(item.updatedAt || item.createdAt))}</span>
       </div>
 
-      <h1 class="detail-title${titleClass}">${escapeHtml(title)}</h1>
+      <div class="detail-title-row">
+        <h1 class="detail-title${titleClass}"${useMath ? ' data-math' : ''}>${escapeHtml(title)}</h1>
+        ${canSpeak ? `<button type="button" class="icon-btn detail-speak" data-action="speak" aria-label="朗读">${icon('volume')}</button>` : ''}
+      </div>
 
       ${type.fields
         .filter((field) => field.key !== type.titleKey && field.type !== 'images')
-        .map((field) => fieldSectionHTML(field, item))
+        .map((field) => fieldSectionHTML(field, item, useMath))
         .join('')}
 
       ${imageUrls.length ? `
@@ -104,6 +117,8 @@ export async function renderDetail({ itemId } = {}) {
       <button type="button" class="btn btn-primary" data-action="edit">${icon('edit')}编辑这条记录</button>
     </div>
   `;
+
+  el.querySelectorAll('[data-math]').forEach((node) => renderMath(node));
 
   const openMoreMenu = () => {
     openActionMenu({
@@ -153,6 +168,10 @@ export async function renderDetail({ itemId } = {}) {
     }
     if (event.target.closest('[data-action="more"]')) {
       openMoreMenu();
+      return;
+    }
+    if (event.target.closest('[data-action="speak"]')) {
+      if (!speak(speakText)) showToast('这台设备暂不支持发音');
       return;
     }
     if (event.target.closest('[data-action="edit"]')) {

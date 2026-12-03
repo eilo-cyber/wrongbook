@@ -1,5 +1,5 @@
 /* 错题笔记本 Service Worker —— 离线缓存核心 */
-const CACHE_NAME = 'cuotiben-v2';
+const CACHE_NAME = 'cuotiben-v3';
 
 const PRECACHE_URLS = [
   './',
@@ -31,6 +31,7 @@ const PRECACHE_URLS = [
   './js/charts.js',
   './js/backup.js',
   './js/learning.js',
+  './js/tts.js',
   './js/views/home.js',
   './js/views/editor.js',
   './js/views/detail.js',
@@ -39,6 +40,7 @@ const PRECACHE_URLS = [
   './js/views/quiz.js',
   './js/views/review.js',
   './js/views/stats.js',
+  './js/views/spell.js',
 ];
 
 self.addEventListener('install', (event) => {

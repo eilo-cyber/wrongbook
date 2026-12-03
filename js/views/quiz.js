@@ -1,10 +1,15 @@
 import { getImages } from '../db.js';
 import { applyReview, loadItems } from '../store.js';
-import { getReviewLayout, getType } from '../templates.js';
+import { SUBJECT_LIST, getReviewLayout, getType } from '../templates.js';
 import { RATING } from '../srs.js';
 import { icon } from '../icons.js';
+import { renderMath } from '../markdown.js';
 import { openLightbox, renderBottomNav, setPageTitle } from '../ui.js';
 import { escapeHtml } from '../utils.js';
+
+const BATCH_SIZE = 20;
+// 抽题时把「正确答案」那一块高亮出来（不同模板的答案字段不同）。
+const ANSWER_KEYS = new Set(['rightAnswer', 'meaning', 'translation']);
 
 function shuffle(array) {
   const result = [...array];
@@ -15,12 +20,17 @@ function shuffle(array) {
   return result;
 }
 
+function repetitionsOf(item) {
+  const value = Number(item?.review?.repetitions);
+  return Number.isFinite(value) ? value : 0;
+}
+
 export async function renderQuiz() {
   setPageTitle('随机抽题');
   const items = await loadItems();
-  // 抽题池 = 高数错题（“以前做错的题目”），一次最多 20 道。
-  const pool = shuffle(items.filter((item) => item.type === 'math_wrong')).slice(0, 20);
 
+  let subject = 'all';
+  let pool = [];
   let index = 0;
   let revealed = false;
   let currentAnswer = '';
@@ -28,17 +38,36 @@ export async function renderQuiz() {
   let createdUrls = [];
   let currentImageUrls = [];
 
+  /**
+   * 抽题池：先打乱，再按「复习次数少 → 多」稳定排序（同熟度内保持随机），
+   * 这样不熟的题会优先被抽到，一次最多 20 道。
+   */
+  function buildPool() {
+    const filtered = items.filter((item) => subject === 'all' || item.subject === subject);
+    const shuffled = shuffle(filtered);
+    shuffled.sort((a, b) => repetitionsOf(a) - repetitionsOf(b));
+    return shuffled.slice(0, BATCH_SIZE);
+  }
+
   const el = document.createElement('div');
   el.className = 'screen review-screen quiz-screen';
   el.innerHTML = `
     <header class="subpage-header">
       <button type="button" class="icon-btn" data-back aria-label="返回">${icon('arrow-left')}</button>
       <div class="subpage-title">
-        <p class="brand-kicker">遮住答案重新做一遍</p>
+        <p class="brand-kicker">遮住答案再来一遍</p>
         <h1>随机抽题</h1>
       </div>
       <span class="header-spacer"></span>
     </header>
+    <div class="quiz-filter-bar">
+      <div class="segmented" role="tablist" aria-label="选择抽题科目">
+        ${SUBJECT_LIST.map((item) => `
+          <button type="button" class="seg-btn${subject === item.id ? ' active' : ''}" data-quiz-subject="${item.id}" role="tab" aria-selected="${subject === item.id}">${item.label}</button>
+        `).join('')}
+      </div>
+      <p class="quiz-hint" data-quiz-hint>${subjectHint()}</p>
+    </div>
     <main class="review-body" data-stage>
       <div class="review-loading">正在抽题…</div>
     </main>
@@ -62,9 +91,16 @@ export async function renderQuiz() {
     return field?.label || key;
   }
 
+  function subjectHint() {
+    if (subject === 'english') return '先回忆中文意思或整句，再写下来对答案';
+    if (subject === 'math') return '遮住答案，把这道题重新做一遍';
+    return '遮住答案，自己回忆或重做一遍';
+  }
+
   async function buildCard(item) {
-    const type = getType(item.type);
+    const type = getType(item.type) || {};
     const layout = getReviewLayout(item.type);
+    const useMath = item.subject === 'math';
     const prompt = (layout.front || [])
       .map((k) => String(item[k] ?? '').trim())
       .filter(Boolean)
@@ -74,11 +110,11 @@ export async function renderQuiz() {
       const value = item[key];
       if (!value || (Array.isArray(value) && !value.length) || (typeof value === 'string' && !value.trim())) return '';
       const label = fieldLabel(type, key);
-      const isCorrect = key === 'rightAnswer';
+      const isCorrect = ANSWER_KEYS.has(key);
       return `
         <div class="answer-block${isCorrect ? ' quiz-correct' : ''}">
           <h3>${escapeHtml(label)}</h3>
-          <p class="pre-wrap">${escapeHtml(Array.isArray(value) ? value.join('、') : value)}</p>
+          <p class="pre-wrap"${useMath ? ' data-math' : ''}>${escapeHtml(Array.isArray(value) ? value.join('、') : value)}</p>
         </div>
       `;
     }).join('');
@@ -100,6 +136,13 @@ export async function renderQuiz() {
       `;
     }
 
+    const typeLabel = type.shortLabel || type.label || '题目';
+    const pillClass = item.subject === 'math' ? 'pill-math' : 'pill-english';
+    const answerLabel = item.subject === 'math' ? '重新写一遍你的答案' : '先回忆，再把答案写下来';
+    const answerPlaceholder = item.subject === 'math'
+      ? '在草稿纸上算一算，把关键步骤或结果写在这里…'
+      : '先自己想，再写下来，检查时对一对答案…';
+
     return `
       <div class="review-progress">
         <span>第 <strong>${index + 1}</strong> / ${pool.length} 题</span>
@@ -108,13 +151,13 @@ export async function renderQuiz() {
 
       <div class="quiz-card">
         <div class="quiz-prompt-wrap">
-          <span class="pill pill-math">高数错题</span>
-          <div class="quiz-prompt">${escapeHtml(prompt)}</div>
+          <span class="pill ${pillClass}">${escapeHtml(typeLabel)}</span>
+          <div class="quiz-prompt"${useMath ? ' data-math' : ''}>${escapeHtml(prompt)}</div>
           ${imageHTML}
         </div>
 
-        <label class="quiz-answer-label" for="quiz-answer">重新写一遍你的答案</label>
-        <textarea id="quiz-answer" class="quiz-answer-input" rows="4" placeholder="在草稿纸上算一算，把关键步骤或结果写在这里…"></textarea>
+        <label class="quiz-answer-label" for="quiz-answer">${answerLabel}</label>
+        <textarea id="quiz-answer" class="quiz-answer-input" rows="4" placeholder="${answerPlaceholder}"></textarea>
 
         <div class="quiz-user-answer${revealed ? '' : ' hidden'}" data-user-answer-wrap>
           <h3>你的作答</h3>
@@ -142,11 +185,16 @@ export async function renderQuiz() {
     revokeCardUrls();
 
     if (!pool.length) {
+      const text = subject === 'english'
+        ? '先在「错题」里记几个英语单词或长难句，就能随机抽出来自测。'
+        : subject === 'math'
+          ? '先在「错题」里记几道高数错题，就能随机抽出来重新做一遍。'
+          : '先在「错题」里记几道高数错题或英语单词，就能随机抽出来自测。';
       stage.innerHTML = `
         <div class="empty-state review-empty">
           <div class="empty-art" aria-hidden="true">${icon('dice')}</div>
-          <h2>还没有错题可抽</h2>
-          <p>先在「错题」里记几道高数错题，就能随机抽出来重新做一遍。</p>
+          <h2>还没有可抽的${subject === 'english' ? '英语' : subject === 'math' ? '高数' : ''}题目</h2>
+          <p>${text}</p>
           <button type="button" class="btn btn-primary" data-go-record>${icon('plus')}去记错题</button>
         </div>
       `;
@@ -181,6 +229,7 @@ export async function renderQuiz() {
     const item = pool[index];
     stage.innerHTML = await buildCard(item);
     attachCard(stage, item);
+    stage.querySelectorAll('[data-math]').forEach((node) => renderMath(node));
   }
 
   async function judge(item, rating) {
@@ -235,8 +284,36 @@ export async function renderQuiz() {
     });
   }
 
+  function syncSubjectButtons() {
+    el.querySelectorAll('[data-quiz-subject]').forEach((button) => {
+      const active = button.dataset.quizSubject === subject;
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-selected', String(active));
+      button.setAttribute('aria-label', `${button.textContent.trim()}抽题`);
+    });
+    const hint = el.querySelector('[data-quiz-hint]');
+    if (hint) hint.textContent = subjectHint();
+  }
+
+  el.addEventListener('click', (event) => {
+    const subjectButton = event.target.closest('[data-quiz-subject]');
+    if (!subjectButton) return;
+    const next = subjectButton.dataset.quizSubject;
+    if (!next || next === subject) return;
+    subject = next;
+    pool = buildPool();
+    index = 0;
+    revealed = false;
+    currentAnswer = '';
+    tally = { good: 0, again: 0 };
+    syncSubjectButtons();
+    void renderStage();
+  });
+
+  pool = buildPool();
   stage.innerHTML = '';
   await renderStage();
+  syncSubjectButtons();
 
   return {
     el,

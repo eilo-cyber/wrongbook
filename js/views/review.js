@@ -1,10 +1,14 @@
 import { getImages } from '../db.js';
 import { applyReview, loadItems } from '../store.js';
 import { getItemTitle, getReviewLayout, getType } from '../templates.js';
-import { RATING, dueQueue } from '../srs.js';
+import { RATING, RATING_LIST, RATING_META, dueQueue, isCorrectRating } from '../srs.js';
 import { icon } from '../icons.js';
+import { renderMath } from '../markdown.js';
 import { openLightbox, renderBottomNav, setPageTitle } from '../ui.js';
 import { escapeHtml } from '../utils.js';
+
+// 一次最多连续复习 20 张，到点给个休息页，避免一口气压几十张。
+const BATCH_SIZE = 20;
 
 export async function renderReview() {
   setPageTitle('复习');
@@ -16,6 +20,8 @@ export async function renderReview() {
   let tally = { good: 0, again: 0 };
   let createdUrls = [];
   let currentImageUrls = [];
+  // 已经展示过休息页的那一批，避免「继续」后又弹回休息页。
+  let restedAt = -1;
 
   const el = document.createElement('div');
   el.className = 'screen review-screen';
@@ -61,6 +67,7 @@ export async function renderReview() {
   async function buildCard(item) {
     const type = getType(item.type);
     const layout = getReviewLayout(item.type);
+    const useMath = item.subject === 'math';
     const prompt = (layout.front || []).map((k) => String(item[k] ?? '').trim()).filter(Boolean).join('\n') || '（暂无内容）';
 
     const answers = (layout.back || []).map((key) => {
@@ -70,7 +77,7 @@ export async function renderReview() {
       return `
         <div class="answer-block">
           <h3>${escapeHtml(label)}</h3>
-          <p class="pre-wrap">${escapeHtml(Array.isArray(value) ? value.join('、') : value)}</p>
+          <p class="pre-wrap"${useMath ? ' data-math' : ''}>${escapeHtml(Array.isArray(value) ? value.join('、') : value)}</p>
         </div>
       `;
     }).join('');
@@ -108,22 +115,26 @@ export async function renderReview() {
             <span class="flashcard-sr">${getItemTitle(item) ? '' : ''}</span>
           </div>
           ${tagsHTML(item, type, layout)}
-          <div class="flashcard-prompt">${escapeHtml(prompt)}</div>
+          <div class="flashcard-prompt"${useMath ? ' data-math' : ''}>${escapeHtml(prompt)}</div>
           ${imageHTML}
           <div class="flashcard-answer${revealed ? '' : ' hidden'}" data-answer>
             ${answers || '<p class="answer-empty">这道题还没有填写答案。</p>'}
           </div>
         </div>
 
-        <div class="swipe-indicator swipe-again" aria-hidden="true"><span>没会</span></div>
-        <div class="swipe-indicator swipe-good" aria-hidden="true"><span>会了</span></div>
+        <div class="swipe-indicator swipe-again" aria-hidden="true"><span>${RATING_META.again.label}</span></div>
+        <div class="swipe-indicator swipe-good" aria-hidden="true"><span>${RATING_META.good.label}</span></div>
 
-        <p class="swipe-hint">右滑「会了」 · 左滑「没会」</p>
+        <p class="swipe-hint">右滑「会了」 · 左滑「忘了」，也可以点下面的四档按钮</p>
 
         <div class="flashcard-actions">
-          <button type="button" class="rate-btn again" data-rate="again">${icon('x')}没会</button>
           <button type="button" class="rate-btn reveal" data-reveal>${revealed ? '收起答案' : '显示答案'}</button>
-          <button type="button" class="rate-btn good" data-rate="good">${icon('check')}会了</button>
+          <div class="rate-row">
+            ${RATING_LIST.map((rating) => {
+              const meta = RATING_META[rating];
+              return `<button type="button" class="rate-btn ${meta.tone}" data-rate="${rating}">${icon(meta.icon)}${meta.label}</button>`;
+            }).join('')}
+          </div>
         </div>
       </div>
     `;
@@ -141,6 +152,28 @@ export async function renderReview() {
           <button type="button" class="btn btn-primary" data-go-home>${icon('book')}去记录</button>
         </div>
       `;
+      stage.querySelector('[data-go-home]')?.addEventListener('click', () => {
+        window.location.hash = '#/home';
+      });
+      return;
+    }
+
+    // 每日分批：每完成 20 张先休息一下。
+    if (index > 0 && index % BATCH_SIZE === 0 && index < queue.length && restedAt !== index) {
+      restedAt = index;
+      const remain = queue.length - index;
+      stage.innerHTML = `
+        <div class="batch-rest">
+          <div class="review-done-icon" aria-hidden="true">${icon('clock')}</div>
+          <h2>本组已复习 ${BATCH_SIZE} 张</h2>
+          <p class="batch-rest-sub">今天还剩 <strong>${remain}</strong> 张。要不要先喝口水，再继续？</p>
+          <button type="button" class="btn btn-primary" data-resume>${icon('refresh')}继续复习这 ${remain} 张</button>
+          <button type="button" class="btn btn-secondary" data-go-home>今天先到这里</button>
+        </div>
+      `;
+      stage.querySelector('[data-resume]')?.addEventListener('click', () => {
+        void renderStage();
+      });
       stage.querySelector('[data-go-home]')?.addEventListener('click', () => {
         window.location.hash = '#/home';
       });
@@ -170,7 +203,7 @@ export async function renderReview() {
 
   async function rate(item, rating) {
     await applyReview(item, rating);
-    if (rating === RATING.GOOD) tally.good += 1;
+    if (isCorrectRating(rating)) tally.good += 1;
     else tally.again += 1;
     index += 1;
     revealed = false;
@@ -181,18 +214,22 @@ export async function renderReview() {
     const card = container.querySelector('[data-card]');
     const revealButton = container.querySelector('[data-reveal]');
 
+    // 高数题目的 $...$ 公式交给 KaTeX 渲染（已经 escapeHtml，XSS 防护不受影响）。
+    container.querySelectorAll('[data-math]').forEach((node) => renderMath(node));
+
     const toggleReveal = () => {
       revealed = !revealed;
       const answer = container.querySelector('[data-answer]');
       const button = container.querySelector('[data-reveal]');
       if (answer) answer.classList.toggle('hidden', !revealed);
-      if (button) button.innerHTML = revealed ? '收起答案' : '显示答案';
+      if (button) button.textContent = revealed ? '收起答案' : '显示答案';
     };
 
     revealButton?.addEventListener('click', toggleReveal);
     card?.addEventListener('click', (e) => {
       if (e.target.closest('[data-flash-image]')) return;
       if (e.target.closest('[data-answer]')) return;
+      if (e.target.closest('.flashcard-actions')) return;
       if (!revealed) toggleReveal();
     });
     card?.addEventListener('keydown', (e) => {
@@ -208,8 +245,9 @@ export async function renderReview() {
       });
     });
 
-    container.querySelector('[data-rate="again"]')?.addEventListener('click', () => rate(item, RATING.AGAIN));
-    container.querySelector('[data-rate="good"]')?.addEventListener('click', () => rate(item, RATING.GOOD));
+    RATING_LIST.forEach((rating) => {
+      container.querySelector(`[data-rate="${rating}"]`)?.addEventListener('click', () => rate(item, rating));
+    });
 
     attachSwipe(card, item);
   }

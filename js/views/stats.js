@@ -13,6 +13,7 @@ import { nextPaint, escapeHtml } from '../utils.js';
 import {
   accuracy,
   currentStreak,
+  dayCount,
   loadLearningStats,
   localDateKey,
 } from '../learning.js';
@@ -156,6 +157,13 @@ export async function renderStats() {
               ${buildCalendar(items)}
             </div>` : ''}
 
+          ${hasAny ? `
+            <div class="chart-card">
+              <h2 class="chart-title">${icon('flame')}打卡热力图</h2>
+              <p class="chart-sub">最近 15 周每天的学习次数，颜色越深说明那天练得越多。</p>
+              ${buildHeatmap(learning)}
+            </div>` : ''}
+
           <div class="chart-card">
             <h2 class="chart-title">数据备份</h2>
             <p class="chart-sub">数据只存在本机浏览器，建议定期导出；换手机时导入即可（不覆盖已有记录）。</p>
@@ -213,6 +221,56 @@ export async function renderStats() {
       </div>
       <div class="cal-weekdays">${['一', '二', '三', '四', '五', '六', '日'].map((w) => `<span>${w}</span>`).join('')}</div>
       <div class="cal-grid">${cells.join('')}</div>
+    `;
+  }
+
+  // 学习打卡热力图：以本周周一为最后一列，往前推 15 周，7 行（周一~周日）。
+  function buildHeatmap(learningStats) {
+    const weeks = 15;
+    const now = new Date();
+    const todayKey = localDateKey(now);
+    const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const weekday = (todayMidnight.getDay() + 6) % 7; // 周一 = 0
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - weekday - (weeks - 1) * 7);
+
+    const levelOf = (count) => {
+      if (count <= 0) return 0;
+      if (count === 1) return 1;
+      if (count <= 3) return 2;
+      if (count <= 5) return 3;
+      return 4;
+    };
+
+    const cells = [];
+    let activeDays = 0;
+    let totalTimes = 0;
+    for (let col = 0; col < weeks; col += 1) {
+      for (let row = 0; row < 7; row += 1) {
+        const day = new Date(start.getFullYear(), start.getMonth(), start.getDate() + col * 7 + row);
+        const key = localDateKey(day);
+        if (key > todayKey) {
+          cells.push('<span class="hm-cell hm-future" aria-hidden="true"></span>');
+          continue;
+        }
+        const count = dayCount(learningStats, key);
+        if (count > 0) {
+          activeDays += 1;
+          totalTimes += count;
+        }
+        cells.push(`<span class="hm-cell hm-l${levelOf(count)}" title="${escapeHtml(key)} 学习 ${count} 次" aria-hidden="true"></span>`);
+      }
+    }
+
+    return `
+      <div class="heatmap" role="img" aria-label="近 15 周学习打卡热力图，共 ${activeDays} 天有学习记录">
+        ${cells.join('')}
+      </div>
+      <div class="hm-foot">
+        <span>共 ${activeDays} 天有学习记录 · ${totalTimes} 次</span>
+        <span class="hm-legend">少
+          <span class="hm-cell hm-l0"></span><span class="hm-cell hm-l1"></span><span class="hm-cell hm-l2"></span><span class="hm-cell hm-l3"></span><span class="hm-cell hm-l4"></span>
+        多</span>
+      </div>
     `;
   }
 

@@ -3,12 +3,68 @@ import {
   getAllNotes,
   getImages,
   getItem,
+  getMeta,
   getNote,
   putNote,
   saveItemWithImages,
+  setMeta,
 } from './db.js';
 
 const BACKUP_VERSION = 1;
+
+/** 备份提醒规则：超过 7 天没备份就提醒；点过「稍后」3 天内不再唠叨。 */
+export const BACKUP_REMIND_DAYS = 7;
+export const BACKUP_DISMISS_DAYS = 3;
+export const BACKUP_MIN_ITEMS = 3;
+
+const LAST_BACKUP_KEY = 'lastBackupAt';
+const BACKUP_DISMISS_KEY = 'backupReminderDismissedAt';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function asTimestamp(value) {
+  const time = Number(value);
+  return Number.isFinite(time) && time > 0 ? time : null;
+}
+
+/** 导出成功后调用，记下最近一次备份时间。 */
+export async function markBackedUp(now = Date.now()) {
+  await setMeta(LAST_BACKUP_KEY, now);
+  return now;
+}
+
+/** 读取备份状态（最近备份时间 / 上次点「稍后」的时间 / 距上次备份多少天）。 */
+export async function getBackupStatus(now = Date.now()) {
+  const [lastBackupAt, dismissedAt] = await Promise.all([
+    getMeta(LAST_BACKUP_KEY),
+    getMeta(BACKUP_DISMISS_KEY),
+  ]);
+  const last = asTimestamp(lastBackupAt);
+  const dismissed = asTimestamp(dismissedAt);
+  return {
+    lastBackupAt: last,
+    dismissedAt: dismissed,
+    daysSinceBackup: last == null ? null : Math.floor((now - last) / DAY_MS),
+  };
+}
+
+/** 首页备份横幅点「稍后」。 */
+export async function dismissBackupReminder(now = Date.now()) {
+  await setMeta(BACKUP_DISMISS_KEY, now);
+  return now;
+}
+
+/**
+ * 是否在首页显示备份提醒：
+ * 有 ≥3 条记录，且（从没备份过，或距上次备份超过 7 天），
+ * 并且（没点过「稍后」，或点「稍后」已超过 3 天）。
+ */
+export function shouldRemindBackup({ itemCount = 0, lastBackupAt = null, dismissedAt = null } = {}, now = Date.now()) {
+  if (itemCount < BACKUP_MIN_ITEMS) return false;
+  if (lastBackupAt != null && now - lastBackupAt < BACKUP_REMIND_DAYS * DAY_MS) return false;
+  if (dismissedAt != null && now - dismissedAt < BACKUP_DISMISS_DAYS * DAY_MS) return false;
+  return true;
+}
 
 function blobToDataUrl(blob) {
   return new Promise((resolve, reject) => {
@@ -83,6 +139,7 @@ export async function exportBackup() {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+  await markBackedUp();
   return filename;
 }
 

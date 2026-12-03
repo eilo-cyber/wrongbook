@@ -19,23 +19,39 @@ export function addDaysKey(key, days) {
 export async function loadLearningStats() {
   const value = await getMeta(KEY);
   if (value && typeof value === 'object') {
+    const dayCounts = value.dayCounts && typeof value.dayCounts === 'object' && !Array.isArray(value.dayCounts)
+      ? { ...value.dayCounts }
+      : {};
+    // 兼容早期数据：只有 studyDates（那天学过）而没有 dayCounts（那天学了几次）。
+    const studyDates = Array.isArray(value.studyDates) ? [...new Set(value.studyDates)] : [];
+    studyDates.forEach((key) => {
+      if (!Number.isFinite(Number(dayCounts[key])) || Number(dayCounts[key]) <= 0) dayCounts[key] = 1;
+    });
     return {
       good: Number.isFinite(value.good) ? value.good : 0,
       again: Number.isFinite(value.again) ? value.again : 0,
-      studyDates: Array.isArray(value.studyDates) ? [...new Set(value.studyDates)] : [],
+      studyDates,
+      dayCounts,
     };
   }
-  return { good: 0, again: 0, studyDates: [] };
+  return { good: 0, again: 0, studyDates: [], dayCounts: {} };
 }
 
-// 每次复习/自测评分都记一笔，累计“答对/没对”和学习日期（用于正确率、连续天数）。
+/**
+ * 每次复习/自测评分都记一笔：
+ * - 「会了 / 轻松」算答对，「忘了 / 模糊」算没对，用于正确率；
+ * - 记录学习日期（连续天数）；
+ * - dayCounts 累计当天学习次数（打卡热力图）。
+ */
 export async function recordReview(rating, now = new Date()) {
   const stats = await loadLearningStats();
-  if (rating === 'good') stats.good += 1;
+  if (rating === 'good' || rating === 'easy') stats.good += 1;
   else stats.again += 1;
+  const key = localDateKey(now);
   const dates = new Set(stats.studyDates);
-  dates.add(localDateKey(now));
-  stats.studyDates = [...dates];
+  dates.add(key);
+  stats.studyDates = [...dates].sort();
+  stats.dayCounts[key] = (Number(stats.dayCounts[key]) || 0) + 1;
   await setMeta(KEY, stats);
   return stats;
 }
@@ -61,4 +77,11 @@ export function currentStreak(stats, now = new Date()) {
     cursor = addDaysKey(cursor, -1);
   }
   return streak;
+}
+
+// 打卡热力图的数据整理：某天学了几次（没有 dayCounts 时回退 studyDates 记 1 次）。
+export function dayCount(learning, key) {
+  const value = Number(learning?.dayCounts?.[key]);
+  if (Number.isFinite(value) && value > 0) return value;
+  return Array.isArray(learning?.studyDates) && learning.studyDates.includes(key) ? 1 : 0;
 }

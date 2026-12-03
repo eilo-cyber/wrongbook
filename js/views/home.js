@@ -14,6 +14,11 @@ import {
   getItemSubtitle,
   getItemTitle,
 } from '../templates.js';
+import {
+  dismissBackupReminder,
+  getBackupStatus,
+  shouldRemindBackup,
+} from '../backup.js';
 import { icon } from '../icons.js';
 import { themeIcon, toggleTheme } from '../theme.js';
 import { debounce, escapeHtml, formatRelativeTime } from '../utils.js';
@@ -286,6 +291,9 @@ export async function renderHome() {
   state.items = items;
   const dueCount = dueToday(items).length;
   const quizCount = items.filter((item) => item.type === 'math_wrong').length;
+  const spellCount = items.filter((item) => item.type === 'english_word').length;
+  const backupStatus = await getBackupStatus();
+  const showBackupReminder = shouldRemindBackup({ itemCount: items.length, ...backupStatus });
 
   const el = document.createElement('div');
   el.className = 'screen home-screen';
@@ -340,6 +348,29 @@ export async function renderHome() {
           </span>
           ${icon('chevron-right')}
         </button>
+      ` : ''}
+      ${spellCount ? `
+        <button type="button" class="quiz-banner spell-banner" data-action="spell">
+          <span class="review-banner-icon" aria-hidden="true">${icon('spell')}</span>
+          <span class="review-banner-copy">
+            <strong>拼写练习 · ${spellCount} 个单词</strong>
+            <span>听发音、看中文，把英文单词拼出来</span>
+          </span>
+          ${icon('chevron-right')}
+        </button>
+      ` : ''}
+      ${showBackupReminder ? `
+        <div class="backup-banner">
+          <button type="button" class="backup-banner-main" data-action="backup">
+            <span class="review-banner-icon" aria-hidden="true">${icon('download')}</span>
+            <span class="review-banner-copy">
+              <strong>该备份一下了</strong>
+              <span>${backupStatus.lastBackupAt ? `上一次备份是 ${backupStatus.daysSinceBackup} 天前` : '还没有备份过，换手机或清缓存会丢数据'}</span>
+            </span>
+            ${icon('chevron-right')}
+          </button>
+          <button type="button" class="backup-banner-later" data-action="backup-later">稍后</button>
+        </div>
       ` : ''}
       <div class="list-meta">
         <span id="list-count"></span>
@@ -476,6 +507,27 @@ export async function renderHome() {
     const quizButton = event.target.closest('[data-action="quiz"]');
     if (quizButton) {
       window.location.hash = '#/quiz';
+      return;
+    }
+
+    const spellButton = event.target.closest('[data-action="spell"]');
+    if (spellButton) {
+      window.location.hash = '#/spell';
+      return;
+    }
+
+    const backupButton = event.target.closest('[data-action="backup"]');
+    if (backupButton) {
+      window.location.hash = '#/stats';
+      return;
+    }
+
+    const backupLater = event.target.closest('[data-action="backup-later"]');
+    if (backupLater) {
+      backupLater.closest('.backup-banner')?.remove();
+      dismissBackupReminder()
+        .then(() => showToast('好，3 天后再提醒你', { duration: 1800 }))
+        .catch(() => {});
       return;
     }
 
