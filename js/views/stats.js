@@ -1,10 +1,21 @@
 import { loadItems, getCounts, dueToday } from '../store.js';
-import { causeCounts, chapterOptions } from '../templates.js';
+import { causeCounts, chapterOptions, getItemTitle } from '../templates.js';
 import { icon } from '../icons.js';
-import { confirmDialog, renderBottomNav, setPageTitle, showToast } from '../ui.js';
+import {
+  confirmDialog,
+  renderBottomNav,
+  setPageTitle,
+  showToast,
+} from '../ui.js';
 import { makeBar, makeDoughnut, destroyCharts, palette } from '../charts.js';
 import { exportBackup, importBackup } from '../backup.js';
-import { nextPaint } from '../utils.js';
+import { nextPaint, escapeHtml } from '../utils.js';
+import {
+  accuracy,
+  currentStreak,
+  loadLearningStats,
+  localDateKey,
+} from '../learning.js';
 
 export async function renderStats() {
   setPageTitle('统计');
@@ -16,6 +27,29 @@ export async function renderStats() {
     .filter((c) => c.count > 0)
     .sort((a, b) => b.count - a.count);
 
+  const learning = await loadLearningStats();
+  const rate = accuracy(learning);
+  const streak = currentStreak(learning);
+  const totalWrong = counts.byType.math_wrong;
+
+  const topCauses = causes.slice().sort((a, b) => b.count - a.count);
+  const topChapters = chapters.slice().sort((a, b) => b.count - a.count);
+  const topCause = topCauses[0];
+  const topChapter = topChapters[0];
+
+  let recItems = [];
+  if (topChapter) {
+    recItems = items.filter(
+      (item) => item.type === 'math_wrong' && String(item.chapter ?? '').trim() === topChapter.value,
+    );
+  }
+  if (recItems.length < 3 && topCause) {
+    recItems = items.filter(
+      (item) => item.type === 'math_wrong' && Array.isArray(item.causes) && item.causes.includes(topCause.value),
+    );
+  }
+  recItems = recItems.slice(0, 5);
+
   const el = document.createElement('div');
   let destroyed = false;
 
@@ -23,12 +57,40 @@ export async function renderStats() {
     const hasAny = counts.total > 0;
     const chapterBoxHeight = Math.max(180, Math.min(400, 46 + chapters.length * 36));
 
+    let insightHtml = '';
+    if (totalWrong > 0) {
+      if (topCause || topChapter) {
+        const bits = [];
+        if (topChapter) bits.push(`最薄弱的章节是「${escapeHtml(topChapter.value)}」（${topChapter.count} 道错题）`);
+        if (topCause) bits.push(`最常犯的错因是「${escapeHtml(topCause.value)}」（${topCause.count} 次）`);
+        insightHtml = `<p class="insight-text">${bits.join('，')}。建议集中重做这个章节的同类题，并在订正时标注清楚错因。</p>`;
+      } else {
+        insightHtml = '<p class="insight-text">错题还不多。多标注错因（概念不清 / 计算失误等），这里会给出更有针对性的建议。</p>';
+      }
+    }
+
+    const recHtml = recItems.length
+      ? `
+        <div class="rec-section">
+          <h3 class="insight-sub">${icon('target')}同类题推荐</h3>
+          <p class="insight-note">先从现有的错题里挑几道同章节 / 同错因的题再练一遍。</p>
+          <div class="rec-list">
+            ${recItems.map((item) => `
+              <button type="button" class="rec-item" data-rec-id="${escapeHtml(item.id)}">
+                <span class="rec-title">${escapeHtml(getItemTitle(item))}</span>
+                <span class="rec-meta">${escapeHtml(item.chapter || '')}${Array.isArray(item.causes) && item.causes.length ? ` · ${escapeHtml(item.causes.join('、'))}` : ''}</span>
+              </button>
+            `).join('')}
+          </div>
+        </div>
+      ` : '';
+
     el.innerHTML = `
       <div class="screen stats-screen">
         <div class="page-header">
           <span class="header-spacer"></span>
           <div class="page-heading">
-            <span class="page-kicker">${hasAny ? '薄弱点一目了然' : '开始记录吧'}</span>
+            <span class="page-kicker">${hasAny ? '学习成果一目了然' : '开始记录吧'}</span>
             <h1>统计</h1>
           </div>
           <span class="header-spacer"></span>
@@ -37,22 +99,30 @@ export async function renderStats() {
         <main class="stats-body">
           <div class="stat-grid">
             <div class="stat-card">
-              <span class="stat-num">${counts.total}</span>
-              <span class="stat-label">全部记录</span>
-            </div>
-            <div class="stat-card">
-              <span class="stat-num">${counts.bySubject.math}</span>
-              <span class="stat-label">高数</span>
-            </div>
-            <div class="stat-card">
-              <span class="stat-num">${counts.bySubject.english}</span>
-              <span class="stat-label">英语</span>
+              <span class="stat-num">${totalWrong}</span>
+              <span class="stat-label">累计错题</span>
             </div>
             <div class="stat-card stat-card-accent">
               <span class="stat-num">${dueCount}</span>
               <span class="stat-label">今日待复习</span>
             </div>
+            <div class="stat-card">
+              <span class="stat-num">${rate == null ? '—' : `${rate}%`}</span>
+              <span class="stat-label">正确率</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-num">${streak}<span class="stat-unit">天</span></span>
+              <span class="stat-label">连续学习</span>
+            </div>
           </div>
+
+          ${totalWrong > 0 ? `
+            <div class="chart-card insight-card">
+              <h2 class="chart-title">${icon('flame')}本机智能分析</h2>
+              <p class="chart-sub">基于你的错题和复习记录，自动找出薄弱点（数据不出手机）。</p>
+              ${insightHtml}
+              ${recHtml}
+            </div>` : ''}
 
           ${!hasAny ? `
             <div class="empty-note">
@@ -79,6 +149,13 @@ export async function renderStats() {
               <div class="chart-box" style="height:${chapterBoxHeight}px"><canvas data-chart="chapters"></canvas></div>
             </div>` : ''}
 
+          ${hasAny ? `
+            <div class="chart-card">
+              <h2 class="chart-title">${icon('calendar')}复习日历</h2>
+              <p class="chart-sub">数字是当天到期复习的条数，到点记得来复习。</p>
+              ${buildCalendar(items)}
+            </div>` : ''}
+
           <div class="chart-card">
             <h2 class="chart-title">数据备份</h2>
             <p class="chart-sub">数据只存在本机浏览器，建议定期导出；换手机时导入即可（不覆盖已有记录）。</p>
@@ -94,6 +171,49 @@ export async function renderStats() {
       </div>
     `;
     bind();
+  }
+
+  function buildCalendar(sourceItems) {
+    const now = new Date();
+    const todayKey = localDateKey(now);
+    const year = now.getFullYear();
+    const month = now.getMonth();
+
+    const dueMap = new Map();
+    sourceItems.forEach((item) => {
+      if (!item.dueAt) return;
+      const dueKey = localDateKey(new Date(item.dueAt));
+      const key = dueKey < todayKey ? todayKey : dueKey; // 已逾期的都归到“今天”
+      dueMap.set(key, (dueMap.get(key) || 0) + 1);
+    });
+
+    const firstWeekday = (new Date(year, month, 1).getDay() + 6) % 7; // 周一 = 0
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+    const cells = [];
+    for (let i = 0; i < firstWeekday; i += 1) {
+      cells.push('<div class="cal-cell cal-blank"></div>');
+    }
+    for (let d = 1; d <= daysInMonth; d += 1) {
+      const key = localDateKey(new Date(year, month, d));
+      const count = dueMap.get(key) || 0;
+      const isToday = key === todayKey;
+      cells.push(`
+        <div class="cal-cell${isToday ? ' cal-today' : ''}${count ? ' cal-has' : ''}">
+          <span class="cal-day">${d}</span>
+          ${count ? `<span class="cal-count">${count}</span>` : ''}
+        </div>
+      `);
+    }
+
+    return `
+      <div class="cal-head">
+        <strong>${year} 年 ${month + 1} 月</strong>
+        <span>${dueMap.size ? `本月共 ${[...dueMap.values()].reduce((a, b) => a + b, 0)} 条待复习` : '本月暂无复习安排'}</span>
+      </div>
+      <div class="cal-weekdays">${['一', '二', '三', '四', '五', '六', '日'].map((w) => `<span>${w}</span>`).join('')}</div>
+      <div class="cal-grid">${cells.join('')}</div>
+    `;
   }
 
   function drawCharts() {
@@ -141,6 +261,11 @@ export async function renderStats() {
       el.querySelector('#backup-file')?.click();
     });
     el.querySelector('#backup-file')?.addEventListener('change', (event) => onImport(event));
+    el.querySelectorAll('[data-rec-id]').forEach((button) => {
+      button.addEventListener('click', () => {
+        window.location.hash = `#/item/${encodeURIComponent(button.dataset.recId)}`;
+      });
+    });
   }
 
   async function onExport() {

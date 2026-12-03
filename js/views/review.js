@@ -1,7 +1,7 @@
 import { getImages } from '../db.js';
-import { loadItems, persistReview } from '../store.js';
+import { applyReview, loadItems } from '../store.js';
 import { getItemTitle, getReviewLayout, getType } from '../templates.js';
-import { RATING, dueQueue, scheduleReview } from '../srs.js';
+import { RATING, dueQueue } from '../srs.js';
 import { icon } from '../icons.js';
 import { openLightbox, renderBottomNav, setPageTitle } from '../ui.js';
 import { escapeHtml } from '../utils.js';
@@ -169,8 +169,7 @@ export async function renderReview() {
   }
 
   async function rate(item, rating) {
-    const next = scheduleReview(item, rating);
-    await persistReview(next);
+    await applyReview(item, rating);
     if (rating === RATING.GOOD) tally.good += 1;
     else tally.again += 1;
     index += 1;

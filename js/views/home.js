@@ -285,6 +285,7 @@ export async function renderHome() {
   const items = await loadItems();
   state.items = items;
   const dueCount = dueToday(items).length;
+  const quizCount = items.filter((item) => item.type === 'math_wrong').length;
 
   const el = document.createElement('div');
   el.className = 'screen home-screen';
@@ -326,6 +327,16 @@ export async function renderHome() {
           <span class="review-banner-copy">
             <strong>${dueCount ? `今日待复习 ${dueCount} 条` : '今天都复习完了'}</strong>
             <span>${dueCount ? '点击开始滑动复习' : '到点再来，或者先去记录'}</span>
+          </span>
+          ${icon('chevron-right')}
+        </button>
+      ` : ''}
+      ${quizCount ? `
+        <button type="button" class="quiz-banner" data-action="quiz">
+          <span class="review-banner-icon" aria-hidden="true">${icon('dice')}</span>
+          <span class="review-banner-copy">
+            <strong>随机抽题 · ${quizCount} 道</strong>
+            <span>遮住答案，把做错的题重新做一遍</span>
           </span>
           ${icon('chevron-right')}
         </button>
@@ -459,6 +470,12 @@ export async function renderHome() {
     const reviewButton = event.target.closest('[data-action="review"]');
     if (reviewButton) {
       window.location.hash = '#/review';
+      return;
+    }
+
+    const quizButton = event.target.closest('[data-action="quiz"]');
+    if (quizButton) {
+      window.location.hash = '#/quiz';
       return;
     }
 

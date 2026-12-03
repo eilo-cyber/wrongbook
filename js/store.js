@@ -15,6 +15,8 @@ import {
   SUBJECTS,
 } from './templates.js';
 import { normalizeText, uid } from './utils.js';
+import { recordReview } from './learning.js';
+import { scheduleReview } from './srs.js';
 
 export async function loadItems() {
   const items = await getAllItems();
@@ -157,6 +159,14 @@ export function activeFilterCount(chapters, causes) {
 export async function persistReview(item) {
   await putItem(item);
   return item;
+}
+
+// 复习/自测的统一入口：按记忆曲线更新下次复习时间，并累计正确率与学习日期。
+export async function applyReview(item, rating, now = new Date()) {
+  const next = scheduleReview(item, rating, now);
+  await persistReview(next);
+  await recordReview(rating, now);
+  return next;
 }
 
 /* ---------- 笔记 ---------- */

@@ -68,9 +68,10 @@ await page.goto(BASE + '#/stats', { waitUntil: 'networkidle' });
 await page.waitForSelector('.stats-body', { timeout: 10000 });
 await page.waitForTimeout(600);
 const statNums = await page.$$eval('.stat-card .stat-num', (els) => els.map((e) => e.textContent.trim()));
-check('概览卡 全部记录=3', statNums[0] === '3');
-check('概览卡 高数=2 英语=1', statNums[1] === '2' && statNums[2] === '1');
-check('概览卡 今日待复习=0', statNums[3] === '0');
+check('概览卡 累计错题=2', statNums[0] === '2');
+check('概览卡 今日待复习=0', statNums[1] === '0');
+check('概览卡 正确率=—（无复习记录）', statNums[2] === '—');
+check('概览卡 连续学习=0天', statNums[3] === '0天');
 
 const chartCanvasCount = await page.$$eval('.chart-box canvas', (els) => els.length);
 check('存在三张图表画布(各科/错因/薄弱章节)', chartCanvasCount === 3);
@@ -106,7 +107,7 @@ await confirmBtn.waitFor({ timeout: 5000 });
 await confirmBtn.click();
 await page.waitForTimeout(800);
 const newTotal = await page.$$eval('.stat-card .stat-num', (els) => els[0].textContent.trim());
-check('导入后 全部记录=4（新增1条，不覆盖）', newTotal === '4');
+check('导入后 累计错题=3（新增1条，不覆盖）', newTotal === '3');
 
 // 6. 图片随导入恢复（新增记录的图在 IndexedDB）
 const importedImg = await page.evaluate(async () => {
