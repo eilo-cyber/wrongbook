@@ -2612,3 +2612,130 @@
 .markdown-body .katex {
   font-size: 1.08em;
 }
+
+/* =========================================================
+   统计页
+   ========================================================= */
+.page-header-sub {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.stats-body {
+  display: grid;
+  gap: 12px;
+  padding: 16px 14px calc(92px + var(--safe-bottom));
+}
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.stat-card {
+  display: grid;
+  gap: 4px;
+  padding: 12px 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  text-align: center;
+}
+
+.stat-num {
+  color: var(--text);
+  font-size: 22px;
+  font-weight: 750;
+  letter-spacing: -.02em;
+  line-height: 1;
+}
+
+.stat-label {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.stat-card-accent {
+  border-color: transparent;
+  background: linear-gradient(145deg, #4057d6, #2a3d9e);
+}
+
+.stat-card-accent .stat-num,
+.stat-card-accent .stat-label {
+  color: #fff;
+}
+
+.empty-note {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 40px 16px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.empty-note .empty-emoji {
+  font-size: 40px;
+}
+
+.empty-note p {
+  margin: 0;
+  font-size: 14px;
+}
+
+.chart-card {
+  padding: 16px 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.chart-card.hidden {
+  display: none;
+}
+
+.chart-title {
+  margin: 0 2px;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -.01em;
+}
+
+.chart-sub {
+  margin: 4px 2px 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.chart-box {
+  position: relative;
+  height: 220px;
+  margin-top: 8px;
+}
+
+.chart-box-sm {
+  height: 200px;
+}
+
+.chart-box canvas {
+  max-width: 100%;
+}
+
+.backup-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.backup-btn {
+  justify-content: center;
+  gap: 8px;
+}
+
+.backup-btn svg {
+  width: 17px;
+  height: 17px;
+}

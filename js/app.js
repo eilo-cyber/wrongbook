@@ -25,6 +25,12 @@ function renderFatal(error) {
 async function main() {
   initTheme();
 
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch((error) => {
+      console.warn('Service Worker 注册失败', error);
+    });
+  }
+
   window.addEventListener('unhandledrejection', (event) => {
     console.error('未处理的异步错误', event.reason);
   });
