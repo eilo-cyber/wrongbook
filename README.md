@@ -20,7 +20,9 @@
 这些步骤需要你的 GitHub 账号，请按顺序操作：
 
 1. 在 GitHub 上新建一个仓库（New repository）：名称随意，比如 `wrongbook`，可见性建议选 **Private（私有）**——因为你的错题数据虽然存本机，但代码公开也无妨，不过私有更稳妥。
-2. 把这个文件夹里的所有文件推到该仓库。最简单的方式：在 GitHub 下载并安装 [GitHub Desktop](https://desktop.github.com/)（免费官方工具），点「Add an existing repository」选择本文件夹，再点「Publish repository」推到刚建的仓库。
+2. 发布代码，任选一种方式：
+   - **方式一（推荐，最省事）**：双击本目录的 `部署到GitHub.bat`，按提示粘贴仓库地址即可；首次会弹浏览器让你登录并授权 GitHub。
+   - **方式二（手动）**：在 GitHub 下载安装 [GitHub Desktop](https://desktop.github.com/)（免费官方工具），点「Add an existing repository」选择本文件夹，再点「Publish repository」推到刚建的仓库。
 3. 打开该仓库的 **Settings → Pages**：
    - 「Source」选择 **Deploy from a branch**；
    - 「Branch」选择 **main**，文件夹选 **/ (root)**，点 **Save**。
