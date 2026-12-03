@@ -14,7 +14,7 @@ if (!pw) { console.error('FAIL playwright not found'); process.exit(1); }
 const { chromium } = pw;
 
 const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
-const BASE = 'http://127.0.0.1:8123/wrongbook/';
+const BASE = process.env.BASE || 'http://127.0.0.1:8123/wrongbook/';
 let failed = 0;
 function check(cond, name) {
   if (cond) console.log('  ok  ' + name);
@@ -65,10 +65,15 @@ try {
   // Service Worker 在子路径下注册
   const sw = await page.evaluate(async () => {
     if (!('serviceWorker' in navigator)) return 'unsupported';
-    await navigator.serviceWorker.ready.catch(() => {});
-    const regs = await navigator.serviceWorker.getRegistrations();
-    const r = regs[0];
-    return r ? { scope: r.scope, state: r.active && r.active.state } : null;
+    const deadline = Date.now() + 8000;
+    let reg = null;
+    while (Date.now() < deadline) {
+      try { await navigator.serviceWorker.ready; } catch {}
+      reg = await navigator.serviceWorker.getRegistration();
+      if (reg && reg.active && reg.active.state === 'activated') break;
+      await new Promise((r) => setTimeout(r, 250));
+    }
+    return reg ? { scope: reg.scope, state: reg.active ? reg.active.state : null } : null;
   });
   check(sw && sw.scope.endsWith('/wrongbook/'), 'Service Worker scope 正确指向 /wrongbook/: ' + (sw && sw.scope));
   check(sw && sw.state === 'activated', 'Service Worker 已激活: ' + (sw && sw.state));
