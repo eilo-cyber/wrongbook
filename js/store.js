@@ -1,0 +1,150 @@
+import {
+  deleteItemCascade,
+  getAllItems,
+  saveItemWithImages,
+} from './db.js';
+import {
+  getSearchText,
+  getType,
+  normalizeValues,
+  SUBJECTS,
+} from './templates.js';
+import { normalizeText, uid } from './utils.js';
+
+export async function loadItems() {
+  const items = await getAllItems();
+  return items.sort(sortByUpdated);
+}
+
+export function sortByUpdated(a, b) {
+  return String(b.updatedAt || '').localeCompare(String(a.updatedAt || ''));
+}
+
+function initialReview(now) {
+  return {
+    ease: 2.5,
+    interval: 0,
+    repetitions: 0,
+    lapses: 0,
+    dueAt: now,
+    lastReviewedAt: null,
+  };
+}
+
+export function makeItem(typeId, values) {
+  const type = getType(typeId);
+  if (!type) throw new Error('未知的记录类型');
+  const normalized = normalizeValues(typeId, values);
+  const now = new Date().toISOString();
+  return {
+    id: uid(),
+    subject: type.subject,
+    type: typeId,
+    createdAt: now,
+    updatedAt: now,
+    ...normalized,
+    review: initialReview(now),
+    dueAt: now,
+  };
+}
+
+export function updateItem(existing, values) {
+  if (!existing) throw new Error('记录不存在');
+  const normalized = normalizeValues(existing.type, values);
+  const now = new Date().toISOString();
+  const review = existing.review && typeof existing.review === 'object'
+    ? existing.review
+    : initialReview(now);
+  return {
+    ...existing,
+    ...normalized,
+    updatedAt: now,
+    review,
+    dueAt: review.dueAt || existing.dueAt || now,
+  };
+}
+
+export async function saveItemFromForm({
+  typeId,
+  existing = null,
+  values,
+  imageEntries = [],
+  removedImageIds = [],
+}) {
+  const item = existing ? updateItem(existing, values) : makeItem(typeId, values);
+  item.images = imageEntries.map((entry) => entry.id).filter(Boolean);
+  item.updatedAt = new Date().toISOString();
+
+  const newImages = imageEntries
+    .filter((entry) => entry.isNew && entry.blob)
+    .map((entry) => ({
+      id: entry.id,
+      itemId: item.id,
+      blob: entry.blob,
+      mime: entry.mime || 'image/jpeg',
+      width: entry.width || 0,
+      height: entry.height || 0,
+      createdAt: new Date().toISOString(),
+    }));
+
+  await saveItemWithImages(item, newImages, removedImageIds);
+  return item;
+}
+
+export async function removeItem(id) {
+  await deleteItemCascade(id);
+}
+
+export function filterItems(items, { subject = 'all', query = '', chapters = new Set(), causes = new Set() } = {}) {
+  const normalizedQuery = normalizeText(query);
+  const tokens = normalizedQuery.split(/\s+/).filter(Boolean);
+  const chapterSet = chapters instanceof Set ? chapters : new Set(chapters);
+  const causeSet = causes instanceof Set ? causes : new Set(causes);
+
+  return items
+    .filter((item) => subject === 'all' || item.subject === subject)
+    .filter((item) => {
+      if (!chapterSet.size) return true;
+      return chapterSet.has(String(item.chapter ?? '').trim());
+    })
+    .filter((item) => {
+      if (!causeSet.size) return true;
+      if (!Array.isArray(item.causes)) return false;
+      return item.causes.some((cause) => causeSet.has(cause));
+    })
+    .filter((item) => {
+      if (!tokens.length) return true;
+      const text = getSearchText(item);
+      return tokens.every((token) => text.includes(token));
+    })
+    .sort(sortByUpdated);
+}
+
+export function getCounts(items) {
+  const bySubject = { math: 0, english: 0 };
+  const byType = { math_wrong: 0, english_word: 0, english_sentence: 0 };
+  items.forEach((item) => {
+    if (bySubject[item.subject] != null) bySubject[item.subject] += 1;
+    if (byType[item.type] != null) byType[item.type] += 1;
+  });
+  return { total: items.length, bySubject, byType };
+}
+
+export function subjectLabelFor(id) {
+  return SUBJECTS[id]?.label || '';
+}
+
+export function dueToday(items, now = new Date()) {
+  const end = new Date(now);
+  end.setHours(23, 59, 59, 999);
+  const endTime = end.getTime();
+  return items.filter((item) => {
+    if (!item.dueAt) return false;
+    const time = new Date(item.dueAt).getTime();
+    return Number.isFinite(time) && time <= endTime;
+  });
+}
+
+export function activeFilterCount(chapters, causes) {
+  return (chapters?.size || 0) + (causes?.size || 0);
+}

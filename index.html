@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="错题笔记本：高数错题、英语单词与长难句的本地复习本。">
+  <meta name="theme-color" content="#f4f1ea">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="错题本">
+  <title>错题笔记本</title>
+  <link rel="icon" type="image/svg+xml" href="./icons/favicon.svg">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('wb-theme');
+        var dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        var resolved = saved === 'dark' || saved === 'light' ? saved : (dark ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-theme', resolved);
+        document.documentElement.setAttribute('data-theme-pref', saved || 'auto');
+      } catch (e) { /* localStorage 被禁用时使用浅色 */ }
+    })();
+  </script>
+  <link rel="stylesheet" href="./css/base.css">
+  <link rel="stylesheet" href="./css/app.css">
+</head>
+<body>
+  <div id="app" class="app">
+    <div class="boot-screen">
+      <div class="boot-mark" aria-hidden="true">∫</div>
+      <p>正在打开错题本…</p>
+    </div>
+  </div>
+  <div id="overlay-root"></div>
+  <div id="toast-root" class="toast-root" aria-live="polite" aria-atomic="true"></div>
+  <noscript>这个应用需要开启 JavaScript 才能使用。</noscript>
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

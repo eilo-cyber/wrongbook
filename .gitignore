@@ -1,0 +1,3 @@
+# 开发与测试产物，不进入版本仓库
+.dev/shots/
+.dev/question.png
