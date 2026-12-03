@@ -1,5 +1,6 @@
 import {
   activeFilterCount,
+  dueToday,
   filterItems,
   getCounts,
   loadItems,
@@ -283,6 +284,7 @@ export async function renderHome() {
   setPageTitle('错题笔记本');
   const items = await loadItems();
   state.items = items;
+  const dueCount = dueToday(items).length;
 
   const el = document.createElement('div');
   el.className = 'screen home-screen';
@@ -318,6 +320,16 @@ export async function renderHome() {
     </header>
 
     <main class="home-content">
+      ${items.length ? `
+        <button type="button" class="review-banner" data-action="review">
+          <span class="review-banner-icon" aria-hidden="true">${icon('refresh')}</span>
+          <span class="review-banner-copy">
+            <strong>${dueCount ? `今日待复习 ${dueCount} 条` : '今天都复习完了'}</strong>
+            <span>${dueCount ? '点击开始滑动复习' : '到点再来，或者先去记录'}</span>
+          </span>
+          ${icon('chevron-right')}
+        </button>
+      ` : ''}
       <div class="list-meta">
         <span id="list-count"></span>
         <span id="list-breakdown"></span>
@@ -441,6 +453,12 @@ export async function renderHome() {
     const newButton = event.target.closest('[data-action="new"]');
     if (newButton) {
       openTypePicker();
+      return;
+    }
+
+    const reviewButton = event.target.closest('[data-action="review"]');
+    if (reviewButton) {
+      window.location.hash = '#/review';
       return;
     }
 

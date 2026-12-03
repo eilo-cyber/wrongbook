@@ -25,6 +25,7 @@ export const TYPES = {
     accent: 'math',
     titleKey: 'question',
     subtitleKey: 'chapter',
+    review: { front: ['question'], back: ['rightAnswer', 'myAnswer'], tags: ['chapter', 'causes'] },
     fields: [
       {
         key: 'question',
@@ -84,6 +85,7 @@ export const TYPES = {
     accent: 'english',
     titleKey: 'word',
     subtitleKey: 'meaning',
+    review: { front: ['word'], back: ['meaning', 'example'], tags: [] },
     fields: [
       {
         key: 'word',
@@ -124,6 +126,7 @@ export const TYPES = {
     accent: 'english',
     titleKey: 'sentence',
     subtitleKey: 'translation',
+    review: { front: ['sentence'], back: ['structure', 'translation'], tags: [] },
     fields: [
       {
         key: 'sentence',
@@ -171,6 +174,16 @@ export function getFormTitle(typeId, isEdit = false) {
   const type = getType(typeId);
   if (!type) return isEdit ? '编辑' : '新建';
   return isEdit ? `编辑${type.label}` : type.label;
+}
+
+export function getReviewLayout(typeId) {
+  const type = getType(typeId);
+  if (!type) return { front: [], back: [], tags: [] };
+  if (type.review) return type.review;
+  const back = type.fields
+    .filter((field) => field.type !== 'images' && field.key !== type.titleKey)
+    .map((field) => field.key);
+  return { front: [type.titleKey], back, tags: [] };
 }
 
 export function createEmptyValues(typeId) {

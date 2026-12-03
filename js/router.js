@@ -4,7 +4,10 @@ import { escapeHtml } from './utils.js';
 import { renderDetail } from './views/detail.js';
 import { renderEditor } from './views/editor.js';
 import { renderHome } from './views/home.js';
+import { renderNote } from './views/noteEdit.js';
+import { renderNotes } from './views/notes.js';
 import { renderPlaceholder } from './views/placeholder.js';
+import { renderReview } from './views/review.js';
 
 let root = null;
 let currentView = null;
@@ -60,8 +63,15 @@ async function buildView(hash) {
     if (!segments[1]) throw new Error('没有指定要查看的记录。');
     return renderDetail({ itemId: decodeSegment(segments[1]) });
   }
-  if (segments[0] === 'notes') return renderPlaceholder('notes');
-  if (segments[0] === 'review') return renderPlaceholder('review');
+  if (segments[0] === 'notes') return renderNotes();
+  if (segments[0] === 'note') {
+    if (segments[1] === 'new') return renderNote({ startMode: 'edit' });
+    if (!segments[1]) return renderNotes();
+    const noteId = decodeSegment(segments[1]);
+    const startMode = segments[2] === 'edit' ? 'edit' : 'preview';
+    return renderNote({ noteId, startMode });
+  }
+  if (segments[0] === 'review') return renderReview();
   if (segments[0] === 'stats') return renderPlaceholder('stats');
 
   throw new Error('这个页面不存在，可能是链接写错了。');

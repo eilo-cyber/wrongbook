@@ -1,6 +1,11 @@
 import {
   deleteItemCascade,
+  deleteNote,
   getAllItems,
+  getAllNotes,
+  getNote,
+  putItem,
+  putNote,
   saveItemWithImages,
 } from './db.js';
 import {
@@ -147,4 +152,65 @@ export function dueToday(items, now = new Date()) {
 
 export function activeFilterCount(chapters, causes) {
   return (chapters?.size || 0) + (causes?.size || 0);
+}
+
+export async function persistReview(item) {
+  await putItem(item);
+  return item;
+}
+
+/* ---------- 笔记 ---------- */
+
+export function makeNote({ subject = 'all', title = '', content = '', linkedItemIds = [] } = {}) {
+  const now = new Date().toISOString();
+  return {
+    id: uid(),
+    type: 'note',
+    subject,
+    title: String(title ?? '').trim() || '未命名笔记',
+    content: String(content ?? ''),
+    linkedItemIds: [...new Set((linkedItemIds || []).filter(Boolean))],
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+export function updateNote(existing, patch = {}) {
+  if (!existing) throw new Error('笔记不存在');
+  const now = new Date().toISOString();
+  return {
+    ...existing,
+    ...patch,
+    title: String(patch.title ?? existing.title ?? '').trim() || '未命名笔记',
+    content: String(patch.content ?? existing.content ?? ''),
+    linkedItemIds: [...new Set((patch.linkedItemIds ?? existing.linkedItemIds ?? []).filter(Boolean))],
+    updatedAt: now,
+  };
+}
+
+export async function loadNotes() {
+  const notes = await getAllNotes();
+  return notes.sort(sortByUpdated);
+}
+
+export async function saveNote(note) {
+  await putNote(note);
+  return note;
+}
+
+export async function removeNote(id) {
+  await deleteNote(id);
+}
+
+export async function findNote(id) {
+  return getNote(id);
+}
+
+export function noteExcerpt(note) {
+  return String(note?.content ?? '')
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/[#>*_`\-|$\\[\]]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 120);
 }
