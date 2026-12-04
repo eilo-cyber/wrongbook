@@ -69,7 +69,7 @@ await page.waitForSelector('.home-content', { timeout: 15000 });
 const reviewBannerText = await page.$eval('.review-banner-copy strong', (el) => el.textContent.trim());
 check('首页复习横幅显示「今日待复习 4 条」', reviewBannerText === '今日待复习 4 条');
 const quizBannerText = await page.$eval('.quiz-banner .review-banner-copy strong', (el) => el.textContent.trim());
-check('首页抽题横幅显示「随机抽题 · 3 道」', quizBannerText === '随机抽题 · 3 道');
+check('首页抽题横幅显示「随机抽题 · 4 道」', quizBannerText === '随机抽题 · 4 道');
 await page.screenshot({ path: path.join(shotDir, 'batch4-home.png') });
 
 // 4. 统计页概览 + 智能分析 + 复习日历
@@ -106,10 +106,14 @@ check('点击同类题进入详情页', page.url().includes('#/item/'));
 
 // 6. 随机抽题流程
 await page.goto(BASE + '#/home', { waitUntil: 'networkidle' });
-await page.waitForSelector('.quiz-banner', { timeout: 10000 });
-await page.locator('.quiz-banner').click();
+await page.waitForSelector('[data-action="quiz"]', { timeout: 10000 });
+await page.locator('[data-action="quiz"]').click();
 await page.waitForSelector('.quiz-card', { timeout: 8000 });
 check('进入随机抽题页', page.url().includes('#/quiz'));
+
+// 第五批起抽题默认含全部类型；这里切到「高数」仍只抽 3 道高数错题，保持本批断言不变。
+await page.locator('[data-quiz-subject="math"]').click();
+await page.waitForTimeout(400);
 
 const promptText = await page.$eval('.quiz-prompt', (el) => el.textContent.trim());
 check('显示题目（正面）', promptText.length > 0);

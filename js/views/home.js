@@ -290,7 +290,8 @@ export async function renderHome() {
   const items = await loadItems();
   state.items = items;
   const dueCount = dueToday(items).length;
-  const quizCount = items.filter((item) => item.type === 'math_wrong').length;
+  // 第五批起抽题支持全部类型（默认「全部」），横幅数量应和抽题池一致。
+  const quizCount = items.length;
   const spellCount = items.filter((item) => item.type === 'english_word').length;
   const backupStatus = await getBackupStatus();
   const showBackupReminder = shouldRemindBackup({ itemCount: items.length, ...backupStatus });

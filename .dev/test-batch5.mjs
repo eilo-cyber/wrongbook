@@ -227,7 +227,7 @@ check('点「模糊」→ repetitions=1、间隔 1 天', hardItem && hardItem.re
 await seed({
   items: Array.from({ length: 21 }, (_, i) => mathItem(`b${i + 1}`, `分批题 ${i + 1}`)),
 });
-await page.goto(BASE + '#/review', { waitUntil: 'networkidle' });
+await page.reload({ waitUntil: 'networkidle' });
 await page.waitForSelector('.flashcard', { timeout: 10000 });
 for (let i = 0; i < 20; i += 1) {
   await page.locator('[data-rate="good"]').click();
@@ -246,7 +246,7 @@ check('点继续后回到第 21 张', (await page.locator('.review-progress').in
 // =====================================================================
 await seed({
   items: [
-    { id: 'q0', ...mathItem('q0', '不熟的题（应排最前）', { rightAnswer: '$x$' }), review: { ease: 2.5, interval: 0, repetitions: 0, lapses: 0, dueAt: new Date().toISOString(), lastReviewedAt: null } },
+    { id: 'q0', ...mathItem('q0', '不熟的题 $x^2$（应排最前）', { rightAnswer: '$x$' }), review: { ease: 2.5, interval: 0, repetitions: 0, lapses: 0, dueAt: new Date().toISOString(), lastReviewedAt: null } },
     { id: 'q1', ...mathItem('q1', '练过 1 次的题', { rightAnswer: '$y$' }), review: { ease: 2.5, interval: 1, repetitions: 1, lapses: 0, dueAt: new Date().toISOString(), lastReviewedAt: null } },
     { id: 'q5', ...mathItem('q5', '练过 5 次的题', { rightAnswer: '$z$' }), review: { ease: 2.5, interval: 7, repetitions: 5, lapses: 0, dueAt: new Date().toISOString(), lastReviewedAt: null } },
     { id: 'w1', subject: 'english', type: 'english_word', word: 'derive', meaning: '得到', example: '', review: { ease: 2.5, interval: 7, repetitions: 3, lapses: 0, dueAt: new Date().toISOString(), lastReviewedAt: null } },
@@ -332,7 +332,7 @@ for (const [route, selector, name] of [
   ['#/stats', '.stats-body', '统计页'],
   ['#/review', '.review-body', '复习页'],
   ['#/quiz', '.quiz-card', '抽题页'],
-  ['#/spell', '.spell-card', '拼写页'],
+  ['#/spell', '.spell-body', '拼写页'],
 ]) {
   await page.goto(BASE + route, { waitUntil: 'networkidle' });
   await page.waitForSelector(selector, { timeout: 10000 });
